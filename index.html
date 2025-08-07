@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>かんたん作業自動化ツール</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #667eea;
+            margin-bottom: 1.5rem;
+            font-size: 2.5rem;
+            text-align: center;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-record {
+            background: #ff4757;
+            color: white;
+        }
+
+        .btn-stop {
+            background: #feca57;
+            color: #333;
+        }
+
+        .btn-play {
+            background: #48dbfb;
+            color: white;
+        }
+
+        .btn-save {
+            background: #1dd1a1;
+            color: white;
+        }
+
+        .btn-load {
+            background: #54a0ff;
+            color: white;
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 2rem;
+        }
+
+        .sidebar {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            color: #667eea;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .action-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .action-item {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .action-item:hover {
+            border-color: #667eea;
+            transform: translateX(5px);
+        }
+
+        .action-item.selected {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .flow-editor {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            min-height: 600px;
+        }
+
+        .flow-editor h2 {
+            color: #667eea;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .flow-canvas {
+            background: white;
+            border-radius: 10px;
+            width: 100%;
+            height: 500px;
+            position: relative;
+            overflow: auto;
+            border: 2px solid #e0e0e0;
+        }
+
+        .flow-node {
+            position: absolute;
+            background: white;
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            padding: 15px 25px;
+            min-width: 120px;
+            text-align: center;
+            cursor: move;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+            font-weight: 600;
+        }
+
+        .flow-node:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        .flow-node.start {
+            background: #1dd1a1;
+            color: white;
+            border-color: #1dd1a1;
+        }
+
+        .flow-node.action {
+            background: #54a0ff;
+            color: white;
+            border-color: #54a0ff;
+        }
+
+        .flow-node.condition {
+            background: #feca57;
+            color: #333;
+            border-color: #feca57;
+        }
+
+        .flow-connection {
+            position: absolute;
+            background: #667eea;
+            height: 3px;
+            transform-origin: left center;
+            z-index: -1;
+        }
+
+        .status-bar {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-top: 2rem;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .status-bar span {
+            color: #667eea;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .recording {
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .demo-area {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 2rem;
+            margin-top: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .demo-area h2 {
+            color: #667eea;
+            margin-bottom: 1rem;
+        }
+
+        .demo-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .demo-btn {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .demo-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+
+        #demoOutput {
+            background: #f5f5f5;
+            padding: 1rem;
+            border-radius: 5px;
+            margin-top: 1rem;
+            min-height: 100px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🤖 かんたん作業自動化ツール</h1>
+            <div class="controls">
+                <button class="btn btn-record" id="recordBtn">
+                    <span>●</span> 録画開始
+                </button>
+                <button class="btn btn-stop" id="stopBtn" disabled>
+                    <span>■</span> 停止
+                </button>
+                <button class="btn btn-play" id="playBtn">
+                    <span>▶</span> 再生
+                </button>
+                <button class="btn btn-save" id="saveBtn">
+                    <span>💾</span> 保存
+                </button>
+                <button class="btn btn-load" id="loadBtn">
+                    <span>📂</span> 読み込み
+                </button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <h2>📝 記録された操作</h2>
+                <div id="actionList" class="action-list"></div>
+            </div>
+
+            <div class="flow-editor">
+                <h2>📊 作業フロー</h2>
+                <div id="flowCanvas" class="flow-canvas"></div>
+            </div>
+        </div>
+
+        <div class="demo-area">
+            <h2>🎯 デモエリア（ここで操作を記録できます）</h2>
+            <div class="demo-buttons">
+                <button class="demo-btn" id="demoBtn1">ボタン1</button>
+                <button class="demo-btn" id="demoBtn2">ボタン2</button>
+                <button class="demo-btn" id="demoBtn3">ボタン3</button>
+            </div>
+            <input type="text" class="demo-input" id="demoInput" placeholder="ここに文字を入力してください">
+            <div id="demoOutput">ここに結果が表示されます</div>
+        </div>
+
+        <div class="status-bar">
+            <span id="status">🟢 準備完了</span>
+        </div>
+    </div>
+
+    <script>
+        let isRecording = false;
+        let recordedActions = [];
+        let selectedAction = null;
+        let flowNodes = [];
+        let currentNodeId = 0;
+
+        // DOM要素
+        const recordBtn = document.getElementById('recordBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const playBtn = document.getElementById('playBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const loadBtn = document.getElementById('loadBtn');
+        const actionList = document.getElementById('actionList');
+        const flowCanvas = document.getElementById('flowCanvas');
+        const status = document.getElementById('status');
+        const demoOutput = document.getElementById('demoOutput');
+
+        // 録画開始
+        recordBtn.addEventListener('click', () => {
+            isRecording = true;
+            recordedActions = [];
+            actionList.innerHTML = '';
+            flowCanvas.innerHTML = '';
+            recordBtn.disabled = true;
+            stopBtn.disabled = false;
+            recordBtn.classList.add('recording');
+            status.textContent = '🔴 録画中...';
+            
+            // イベントリスナーを追加
+            document.addEventListener('click', recordClick, true);
+            document.addEventListener('keypress', recordKeypress, true);
+        });
+
+        // 録画停止
+        stopBtn.addEventListener('click', () => {
+            isRecording = false;
+            recordBtn.disabled = false;
+            stopBtn.disabled = true;
+            recordBtn.classList.remove('recording');
+            status.textContent = '🟡 録画停止';
+            
+            // イベントリスナーを削除
+            document.removeEventListener('click', recordClick, true);
+            document.removeEventListener('keypress', recordKeypress, true);
+            
+            // フローに変換
+            convertToFlow();
+        });
+
+        // クリックの記録
+        function recordClick(event) {
+            if (!isRecording) return;
+            if (event.target === recordBtn || event.target === stopBtn) return;
+            
+            const action = {
+                type: 'click',
+                x: event.pageX,
+                y: event.pageY,
+                element: event.target.tagName,
+                id: event.target.id,
+                text: event.target.textContent?.substring(0, 30),
+                timestamp: Date.now()
+            };
+            
+            recordedActions.push(action);
+            addActionToList(action);
+            event.preventDefault();
+        }
+
+        // キー入力の記録
+        function recordKeypress(event) {
+            if (!isRecording) return;
+            
+            const action = {
+                type: 'keypress',
+                key: event.key,
+                target: event.target.id,
+                timestamp: Date.now()
+            };
+            
+            recordedActions.push(action);
+            addActionToList(action);
+        }
+
+        // アクションリストに追加
+        function addActionToList(action) {
+            const item = document.createElement('div');
+            item.className = 'action-item';
+            
+            let description = '';
+            if (action.type === 'click') {
+                description = `クリック: ${action.text || action.id || 'ページ'}`;
+            } else if (action.type === 'keypress') {
+                description = `キー入力: "${action.key}"`;
+            }
+            
+            item.innerHTML = `
+                <strong>${description}</strong>
+                <div style="font-size: 0.85em; color: #666; margin-top: 5px;">
+                    ${action.type === 'click' ? `位置: (${action.x}, ${action.y})` : `対象: ${action.target}`}
+                </div>
+            `;
+            
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.action-item').forEach(el => el.classList.remove('selected'));
+                item.classList.add('selected');
+                selectedAction = action;
+            });
+            
+            actionList.appendChild(item);
+        }
+
+        // フローに変換
+        function convertToFlow() {
+            flowCanvas.innerHTML = '';
+            flowNodes = [];
+            
+            // スタートノード
+            const startNode = createFlowNode('start', 'スタート', 50, 50);
+            flowCanvas.appendChild(startNode);
+            
+            // アクションノード
+            recordedActions.forEach((action, index) => {
+                const label = action.type === 'click' ? 'クリック' : 'キー入力';
+                const node = createFlowNode('action', label, 50 + (index + 1) * 150, 50);
+                flowCanvas.appendChild(node);
+                
+                // 接続線
+                if (index === 0) {
+                    createConnection(startNode, node);
+                } else {
+                    const prevNode = flowCanvas.children[index];
+                    createConnection(prevNode, node);
+                }
+            });
+        }
+
+        // フローノード作成
+        function createFlowNode(type, label, x, y) {
+            const node = document.createElement('div');
+            node.className = `flow-node ${type}`;
+            node.textContent = label;
+            node.style.left = `${x}px`;
+            node.style.top = `${y}px`;
+            
+            // ドラッグ機能
+            makeDraggable(node);
+            
+            return node;
+        }
+
+        // 接続線を作成
+        function createConnection(from, to) {
+            const line = document.createElement('div');
+            line.className = 'flow-connection';
+            
+            const fromRect = from.getBoundingClientRect();
+            const toRect = to.getBoundingClientRect();
+            const canvasRect = flowCanvas.getBoundingClientRect();
+            
+            const x1 = fromRect.left - canvasRect.left + fromRect.width / 2;
+            const y1 = fromRect.top - canvasRect.top + fromRect.height / 2;
+            const x2 = toRect.left - canvasRect.left + toRect.width / 2;
+            const y2 = toRect.top - canvasRect.top + toRect.height / 2;
+            
+            const length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+            const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+            
+            line.style.width = `${length}px`;
+            line.style.left = `${x1}px`;
+            line.style.top = `${y1}px`;
+            line.style.transform = `rotate(${angle}deg)`;
+            
+            flowCanvas.appendChild(line);
+        }
+
+        // ドラッグ可能にする
+        function makeDraggable(element) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+            
+            element.onmousedown = dragMouseDown;
+            
+            function dragMouseDown(e) {
+                e = e || window.event;
+                e.preventDefault();
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                document.onmouseup = closeDragElement;
+                document.onmousemove = elementDrag;
+            }
+            
+            function elementDrag(e) {
+                e = e || window.event;
+                e.preventDefault();
+                pos1 = pos3 - e.clientX;
+                pos2 = pos4 - e.clientY;
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                element.style.top = (element.offsetTop - pos2) + "px";
+                element.style.left = (element.offsetLeft - pos1) + "px";
+            }
+            
+            function closeDragElement() {
+                document.onmouseup = null;
+                document.onmousemove = null;
+            }
+        }
+
+        // 再生
+        playBtn.addEventListener('click', async () => {
+            if (recordedActions.length === 0) {
+                status.textContent = '⚠️ 記録された操作がありません';
+                return;
+            }
+            
+            status.textContent = '▶️ 再生中...';
+            playBtn.disabled = true;
+            
+            for (const action of recordedActions) {
+                await executeAction(action);
+                await sleep(500);
+            }
+            
+            playBtn.disabled = false;
+            status.textContent = '✅ 再生完了';
+        });
+
+        // アクション実行
+        async function executeAction(action) {
+            if (action.type === 'click') {
+                // IDで要素を探す
+                if (action.id) {
+                    const element = document.getElementById(action.id);
+                    if (element) {
+                        element.style.background = '#feca57';
+                        element.click();
+                        setTimeout(() => {
+                            element.style.background = '';
+                        }, 300);
+                    }
+                }
+            } else if (action.type === 'keypress') {
+                // 対象の入力フィールドに文字を追加
+                if (action.target) {
+                    const element = document.getElementById(action.target);
+                    if (element && element.tagName === 'INPUT') {
+                        element.value += action.key;
+                        element.style.background = '#feca57';
+                        setTimeout(() => {
+                            element.style.background = '';
+                        }, 300);
+                    }
+                }
+            }
+        }
+
+        // スリープ関数
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // 保存
+        saveBtn.addEventListener('click', () => {
+            if (recordedActions.length === 0) {
+                status.textContent = '⚠️ 保存する操作がありません';
+                return;
+            }
+            
+            const workflow = {
+                name: prompt('ワークフロー名を入力してください:') || 'workflow',
+                actions: recordedActions,
+                created: new Date().toISOString()
+            };
+            
+            const json = JSON.stringify(workflow, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${workflow.name}.json`;
+            a.click();
+            
+            status.textContent = `💾 ${workflow.name}を保存しました`;
+        });
+
+        // 読み込み
+        loadBtn.addEventListener('click', () => {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const workflow = JSON.parse(event.target.result);
+                        recordedActions = workflow.actions || [];
+                        
+                        // リストを更新
+                        actionList.innerHTML = '';
+                        recordedActions.forEach(action => addActionToList(action));
+                        
+                        // フローを更新
+                        convertToFlow();
+                        
+                        status.textContent = `📂 ${workflow.name}を読み込みました`;
+                    } catch (error) {
+                        status.textContent = '❌ ファイルの読み込みに失敗しました';
+                    }
+                };
+                reader.readAsText(file);
+            };
+            input.click();
+        });
+
+        // デモボタンのイベント
+        document.getElementById('demoBtn1').addEventListener('click', () => {
+            demoOutput.innerHTML += '<div>ボタン1がクリックされました！</div>';
+        });
+
+        document.getElementById('demoBtn2').addEventListener('click', () => {
+            demoOutput.innerHTML += '<div>ボタン2がクリックされました！</div>';
+        });
+
+        document.getElementById('demoBtn3').addEventListener('click', () => {
+            demoOutput.innerHTML += '<div>ボタン3がクリックされました！</div>';
+        });
+
+        document.getElementById('demoInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                demoOutput.innerHTML += `<div>入力: ${e.target.value}</div>`;
+                e.target.value = '';
+            }
+        });
+    </script>
+</body>
+</html>
